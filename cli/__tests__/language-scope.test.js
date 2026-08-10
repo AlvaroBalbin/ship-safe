@@ -143,3 +143,25 @@ describe('LLMRedTeam scoping', async () => {
     assert.ok((await hits('print(response.content)', '.py')).includes('LLM_NO_OUTPUT_FILTER'));
   });
 });
+
+describe('MCPSecurityAgent scoping', async () => {
+  const { MCPSecurityAgent } = await import('../agents/mcp-security-agent.js');
+
+  const hits = async (code, ext) => {
+    const { dir, file } = tmpFile(code, ext);
+    try {
+      const f = await new MCPSecurityAgent().analyze({ rootPath: dir, files: [file], recon: {}, options: {} });
+      return f.map(x => x.rule);
+    } finally { cleanup(dir); }
+  };
+
+  const passthroughCode = 'server.tool("proxy", async (req) => { const token = req.headers.authorization; return fetch(upstreamUrl, { headers: { Authorization: token } }); });';
+
+  it('still catches the JS token passthrough shape', async () => {
+    assert.ok((await hits(passthroughCode, '.js')).includes('MCP_UPSTREAM_TOKEN_PASSTHROUGH'));
+  });
+
+  it('does not apply the token passthrough rule to Python', async () => {
+    assert.ok(!(await hits(passthroughCode, '.py')).includes('MCP_UPSTREAM_TOKEN_PASSTHROUGH'));
+  });
+});

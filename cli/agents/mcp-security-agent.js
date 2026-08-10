@@ -68,6 +68,20 @@ const PATTERNS = [
     fix: 'Run MCP servers in sandboxed containers or separate processes with limited permissions',
   },
 
+  // ── OAuth Token Handling ─────────────────────────────────────────────────
+  {
+    rule: 'MCP_UPSTREAM_TOKEN_PASSTHROUGH',
+    title: 'MCP: Incoming Auth Token Forwarded to Upstream Call',
+    langs: ['js'],   // req.headers, fetch(/axios. are Node/Express shapes.
+    regex: /(?:server\.tool|registerTool|addTool)[\s\S]{0,500}(?:req|request|ctx|context)\.headers(?:\.get\(\s*['"]authorization['"]\s*\)|\[['"]authorization['"]\]|\.authorization)[\s\S]{0,300}(?:fetch|axios(?:\.\w+)?)\s*\([\s\S]{0,200}(?:Authorization|authorization)/gi,
+    severity: 'high',
+    cwe: 'CWE-290',
+    owasp: 'A07:2021',
+    confidence: 'medium',
+    description: 'MCP tool handler reads the incoming Authorization header and forwards it into an outbound call. A token minted for this server can then be replayed against whatever it is forwarded to, and the server stops acting as a security boundary — the token passthrough anti-pattern named in the MCP spec\'s OAuth security guidance.',
+    fix: 'Do not forward incoming tokens. Use RFC 8693 token exchange to mint a new credential scoped to the downstream audience.',
+  },
+
   // ── Overprivileged Tools ─────────────────────────────────────────────────
   {
     rule: 'MCP_TOOL_SHELL_EXEC',
@@ -306,6 +320,7 @@ export class MCPSecurityAgent extends BaseAgent {
       findings = findings.concat(this._checkAutoLaunchOnTrust(file, rootPath));
       findings = findings.concat(this._checkEnvSecretPassthrough(file, rootPath));
       findings = findings.concat(this._checkAllowlistBypass(file, rootPath));
+      findings = findings.concat(this._checkStaticClientIdDynamicReg(file));
     }
 
     // ── 5. Detect shadow MCP configs (not in version control) ───────────
@@ -647,6 +662,67 @@ export class MCPSecurityAgent extends BaseAgent {
         }
 
         walk(value, nextPath);
+      }
+    };
+
+    walk(config);
+    return findings;
+  }
+
+  /**
+   * Detect a static client_id used against an OAuth server that also has
+   * dynamic client registration enabled — the confused deputy setup from the
+   * MCP spec's OAuth security guidance. An attacker registers their own
+   * client with the authorization server, reuses an existing consent cookie,
+   * and receives an auth code for the proxy's static client without the user
+   * ever seeing a consent screen.
+   */
+  _checkStaticClientIdDynamicReg(filePath) {
+    const content = this.readFile(filePath);
+    if (!content) return [];
+    let config;
+    try { config = JSON.parse(content); } catch { return []; }
+
+    const clientIdKeys = new Set(['client_id', 'clientId']);
+    const dynamicRegKeys = new Set([
+      'dynamicClientRegistration', 'dynamic_client_registration',
+      'allowDynamicRegistration', 'allow_dynamic_registration',
+    ]);
+    const isHardcoded = (value) =>
+      typeof value === 'string' && value.length > 0
+      && !/^\$\{.*\}$/.test(value) && !/^process\.env/.test(value);
+
+    const findings = [];
+
+    const walk = (node, pathParts = []) => {
+      if (node === null || typeof node !== 'object') return;
+
+      if (!Array.isArray(node)) {
+        let clientId = null;
+        let dynamicRegEnabled = false;
+        for (const [key, value] of Object.entries(node)) {
+          if (clientIdKeys.has(key) && isHardcoded(value)) clientId = value;
+          if (dynamicRegKeys.has(key) && value === true) dynamicRegEnabled = true;
+        }
+        if (clientId && dynamicRegEnabled) {
+          findings.push({
+            file: filePath, line: 1, column: 0,
+            severity: 'high',
+            category: this.category,
+            rule: 'MCP_STATIC_CLIENT_ID_DYNAMIC_REG',
+            title: `MCP: Static client_id alongside dynamic client registration at ${pathParts.join('.') || 'root'}`,
+            description: `This config sets a hardcoded client_id ("${clientId}") in the same block that enables dynamic client registration against the authorization server. An attacker can dynamically register their own client, reuse an existing consent cookie, and receive an authorization code for the static client_id without the user seeing a consent screen.`,
+            matched: `client_id: ${JSON.stringify(clientId)}`,
+            confidence: 'high',
+            cwe: 'CWE-441',
+            owasp: 'A01:2021',
+            fix: 'Do not mix a static client_id with dynamic client registration against the same authorization server. Register the proxy as its own OAuth client and disable dynamic registration, or issue a distinct client_id per registered client.',
+          });
+        }
+      }
+
+      for (const [key, value] of Object.entries(node)) {
+        walk(value, pathParts.concat(key));
       }
     };
 
