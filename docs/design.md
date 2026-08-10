@@ -37,7 +37,7 @@ recon → agents → findings → scoring → gate
 **Recon** identifies languages, frameworks and package managers so agents can
 skip work that cannot apply.
 
-**Agents** are the units of detection. There are 29. Each owns a domain —
+**Agents** are the units of detection. There are 30. Each owns a domain —
 injection, secrets, MCP configuration, AI agent behaviour, supply chain — and
 declares which file types it reads. Most detection is regex patterns run per
 line; some is structural, reading a whole file and answering a question about

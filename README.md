@@ -39,7 +39,7 @@ Use `--no-ai` to guarantee a fully local scan. Provider-backed classification, d
 # Interactive REPL: scan, fix, and ask questions in one session
 npx ship-safe
 
-# Full audit: secrets + 29 agents + deps + remediation plan
+# Full audit: secrets + 30 agents + deps + remediation plan
 npx ship-safe audit .
 
 # AI agent red-team scenarios for agent-readable content
@@ -142,6 +142,7 @@ All agents run in parallel. Each skips irrelevant projects automatically.
 | **SlopSquatAgent** | Supply Chain | Hallucinated / phantom package imports (slopsquatting) — bare imports not declared, installed, or builtin, plus known AI-hallucinated names (CWE-1357) |
 | **ClickFixAgent** | Supply Chain | ClickFix / fake-CAPTCHA paste-and-run lures (fake error + Win+R/Ctrl+V/command-bar keystrokes, PowerShell cradles) and fake-installer npm lifecycle scripts (CWE-1357, CWE-506) |
 | **InstallGuardAgent** | Supply Chain | npm worm behaviors in lifecycle scripts (credential harvesting, env exfiltration, destructive `rm -rf`, obfuscated `node -e`) and weaponized `binding.gyp` node-gyp actions (CWE-506, CWE-829) |
+| **A2ASecurityAgent** | AI/LLM | A2A agent card poisoning, missing/weak auth schemes, plaintext endpoints, push notification callback SSRF, unpinned remote cards (ASI-01, ASI-10) |
 
 **Post-processors:** ScoringEngine · VerifierAgent (secrets liveness) · DeepAnalyzer (LLM taint analysis)
 

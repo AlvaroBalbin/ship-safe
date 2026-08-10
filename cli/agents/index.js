@@ -39,6 +39,7 @@ export { SlopSquatAgent } from './slopsquat-agent.js';
 export { ClickFixAgent } from './clickfix-agent.js';
 export { InstallGuardAgent } from './install-guard-agent.js';
 export { GPTRedAgent } from './gpt-red-agent.js';
+export { A2ASecurityAgent } from './a2a-security-agent.js';
 export { ABOMGenerator } from './abom-generator.js';
 export { AIBOMGenerator } from './aibom-generator.js';
 export { VerifierAgent } from './verifier-agent.js';
@@ -49,7 +50,7 @@ export { PolicyEngine } from './policy-engine.js';
 export { HTMLReporter } from './html-reporter.js';
 
 /**
- * Create a fully configured orchestrator with all 29 scanning agents.
+ * Create a fully configured orchestrator with all 30 scanning agents.
  * (VerifierAgent and DeepAnalyzer run as post-processors, not in the agent pool.)
  *
  * Plugin system: if rootPath is provided, custom agents from
@@ -87,6 +88,7 @@ import { SlopSquatAgent as SlopSquatAgentClass } from './slopsquat-agent.js';
 import { ClickFixAgent as ClickFixAgentClass } from './clickfix-agent.js';
 import { InstallGuardAgent as InstallGuardAgentClass } from './install-guard-agent.js';
 import { GPTRedAgent as GPTRedAgentClass } from './gpt-red-agent.js';
+import { A2ASecurityAgent as A2ASecurityAgentClass } from './a2a-security-agent.js';
 import { loadPlugins } from '../utils/plugin-loader.js';
 
 const BUILT_IN_AGENTS = () => [
@@ -119,6 +121,7 @@ const BUILT_IN_AGENTS = () => [
   new SlopSquatAgentClass(),
   new ClickFixAgentClass(),
   new InstallGuardAgentClass(),
+  new A2ASecurityAgentClass(),
 ];
 
 export function createGPTRedAgent() {
