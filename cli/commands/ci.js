@@ -232,13 +232,21 @@ export async function ciCommand(targetPath = '.', options = {}) {
         console.log(`[ship-safe] FAIL: Score ${scoreResult.score} < threshold ${threshold}`);
       }
     }
-    process.exit(1);
+    exitAfterFlush(1);
   } else {
     if (!options.json) {
       console.log(`[ship-safe] PASS`);
     }
-    process.exit(0);
+    exitAfterFlush(0);
   }
+}
+
+// A large --json report on a piped stdout is written asynchronously, and
+// process.exit() does not wait for pending writes — it truncates the JSON.
+// Writing an empty chunk queues behind that output and its callback only
+// fires once the underlying write completes, so exiting there is safe.
+function exitAfterFlush(code) {
+  process.stdout.write('', () => process.exit(code));
 }
 
 // =============================================================================
