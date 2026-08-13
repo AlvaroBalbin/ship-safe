@@ -108,6 +108,34 @@ describe('SSRFProber scoping', async () => {
   });
 });
 
+describe('APIFuzzer scoping', async () => {
+  const { APIFuzzer } = await import('../agents/api-fuzzer.js');
+
+  const hits = async (code, ext) => {
+    const { dir, file } = tmpFile(code, ext);
+    try {
+      const f = await new APIFuzzer().analyze({ rootPath: dir, files: [file], recon: {}, options: {} });
+      return f.map(x => x.rule);
+    } finally { cleanup(dir); }
+  };
+
+  it('still catches the Express upload-path shape on JS', async () => {
+    assert.ok((await hits('const dest = path.join(uploadDir, req.file.originalname);', '.js')).includes('API_PATH_IN_FILENAME'));
+  });
+
+  it('does not apply the Express upload-path rule to Python', async () => {
+    assert.ok(!(await hits('filename = os.path.join(self.root_path, filename)', '.py')).includes('API_PATH_IN_FILENAME'));
+  });
+
+  it('still catches the debug-endpoint shape on JS', async () => {
+    assert.ok((await hits('app.get("/debug/info", handler);', '.js')).includes('API_DEBUG_ENDPOINT'));
+  });
+
+  it('does not apply the Express route rule to Ruby', async () => {
+    assert.ok(!(await hits('app.get("/debug/info", handler);', '.rb')).includes('API_DEBUG_ENDPOINT'));
+  });
+});
+
 describe('LLMRedTeam scoping', async () => {
   const { LLMRedTeam } = await import('../agents/llm-redteam.js');
 
